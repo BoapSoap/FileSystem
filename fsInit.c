@@ -30,6 +30,11 @@ int initFileSystem (uint64_t numberOfBlocks, uint64_t blockSize)
 	printf ("Initializing File System with %ld blocks with a block size of %ld\n", numberOfBlocks, blockSize);
 	/* TODO: Add any code you need to initialize your file system. */
 
+	void* VCB = malloc(blockSize);
+
+	if (VCB != PART_SIGNATURE && VCB != PART_SIGNATURE2) {
+
+	}
 	return 0;
 	}
 	
