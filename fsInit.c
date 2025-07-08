@@ -25,6 +25,10 @@
 #include "mfs.h"
 #include <math.h>
 
+#define BLOCKSIZE 512
+#define TOTALBLOCKS 19531
+#define BITMAPBLOCK 5
+
 struct VCBtype
 	{
 	uint32_t numberOfBlocks;
@@ -43,12 +47,6 @@ typedef struct {
     uint32_t inWhichBlock;
     uint32_t createdTime;
 };
-
-
-#define BLOCKSIZE 512
-#define TOTALBLOCKS 19531
-#define BITMAPBLOCK 5
-
 
 int initFileSystem (uint64_t numberOfBlocks, uint64_t blockSize)
 	{
@@ -97,38 +95,39 @@ int initFileSystem (uint64_t numberOfBlocks, uint64_t blockSize)
 
 	}
 
-<<<<<<< HEAD
-=======
 	free(VCB);
-
->>>>>>> origin/AnmolBranch
 	return 0;
 	}
 	
+//Define free space
 uint64_t initFreeSpace(uint64_t numberOfBlocks, uint64_t blockSize) {
 
+	//calculate the number of bit
 	uint64_t bitMapNumBlocks = ceil(ceil((float)numberOfBlocks / 4.0f) / (float)blockSize);
 
-
+	//allocate the space of bitmap 
 	u_int8_t* spaceBitMap = calloc(1, blockSize * bitMapNumBlocks);
-	if (!spaceBitMap) {
+	if (!spaceBitMap) {							//check if it's succeed
 		perror("Can't allocate bitmap");
-		return 1;
+		return NULL;
 	}
 
+	//maked the first 6 blocks is used with 1
 	for (int i = 0; i < 6; i++) {
 		int index = i / 8;
 		int offset = i % 8;
 		spaceBitMap[index] |= (1 << offset);
 	}
 
+	//write bitmap to disk in order to store
 	uint64_t write = LBAwrite(spaceBitMap, bitMapNumBlocks, 1);
-	if (write != bitMapNumBlocks) {
+	if (write != bitMapNumBlocks) {				//check if it's succeed
 		perror("Can't write bit map to disk");
 		free(spaceBitMap);
 		return 1;
 	}
 
+	//free memory
 	free(spaceBitMap);
 
 	return bitMapNumBlocks;
@@ -139,28 +138,4 @@ void exitFileSystem ()
 	{
 	printf ("System exiting\n");
 	}
-<<<<<<< HEAD
 
-uint8_t * initFreeSpace() {
-	uint8_t * spaceBitMap = calloc(1, BLOCKSIZE * BITMAPBLOCK);
-	if (!spaceBitMap) {
-		perror("Can't allocate bitmap");
-		return NULL;
-	}
-
-	for (int i = 0; i < 6; i++) {
-		int index = i / 8;
-		int offset = i % 8;
-		spaceBitMap[index] |= (1 << offset);
-	}
-
-	uint64_t write = LBAwrite(spaceBitMap, BITMAPBLOCK, 1);
-	if (write != BITMAPBLOCK) {
-		perror("Can't write to disk");
-		return 1;
-	}
-
-	return spaceBitMap;
-}
-=======
->>>>>>> origin/AnmolBranch
