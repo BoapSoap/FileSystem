@@ -37,6 +37,15 @@ struct VCBtype
 	};
 
 
+typedef struct {
+    uint8_t name;
+    uint32_t fileSize;
+    uint32_t inWhichBlock;
+    uint32_t createdTime;
+};
+
+
+
 int initFileSystem (uint64_t numberOfBlocks, uint64_t blockSize)
 	{
 	printf ("Initializing File System with %ld blocks with a block size of %ld\n", numberOfBlocks, blockSize);
@@ -69,6 +78,11 @@ int initFileSystem (uint64_t numberOfBlocks, uint64_t blockSize)
 
 		// Initialize root directory
 		// *TO DO*
+
+                uint32_t entries = 50;
+       	        uint32_t size = 60;  
+       	        uint32_t bytes = entries * size;
+       	        uint32_t blocksNeed = ceil((double)bytes / blockSize);
 
 		uint64_t write = LBAwrite(VCB, 1, 0);
 		if (write != 1) {
