@@ -20,6 +20,8 @@
 #include <sys/types.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
+#include <time.h>
 
 #include "fsLow.h"
 #include "mfs.h"
@@ -37,11 +39,14 @@ struct VCBtype
 	};
 
 
-typedef struct {
-    uint8_t name;
+struct DirectoryEntry
+{
+    char name[32];
     uint32_t fileSize;
     uint32_t inWhichBlock;
     uint32_t createdTime;
+	uint8_t isDirectory;
+	uint8_t padding[11];
 };
 
 
@@ -54,7 +59,8 @@ int initFileSystem (uint64_t numberOfBlocks, uint64_t blockSize)
 	struct VCBtype* VCB;
 
 	VCB = malloc(blockSize);
-	if (!VCB) {
+	if (!VCB) 
+	{
 		perror("Can't allocate VCB");
 		return 1;
 	}
@@ -84,13 +90,63 @@ int initFileSystem (uint64_t numberOfBlocks, uint64_t blockSize)
        	        uint32_t bytes = entries * size;
        	        uint32_t blocksNeed = ceil((double)bytes / blockSize);
 
+// memory for directory entries
+void *rootEntries = malloc(blocksNeed* blockSize);
+if(!rootEntries)
+{
+	perror("Failed to allocate entries");
+	free(VCB);
+	return 1;
+}
+//Initialize to 0
+memset(rootEntries, 0, blocksNeed * blockSize);
+
+//get blocks from free space
+uint32_t StartBlock = allocate_blocks(blocksNeed);
+if(StartBlock == (uint32_t)-1){
+	perror("Failed to allocate");
+	free(rootEntries);
+	free(VCB);
+	return 1;
+}
+// set "." beginning of rootEntries
+struct DirectoryEntry *entry=(struct DirectoryEntry*)rootEntries;
+
+strncpy(entry[0].name,".", 32);
+entry[0].fileSize=(entries -2)*size;
+entry[0].inWhichBlock = StartBlock;
+entry[0].createdTime=time(NULL);
+entry[0].isDirectory = 1;
+
+
+//setting entry ".."
+strncpy(entry[1].name, "..", 32);
+entry[1].fileSize=entry[0].fileSize;
+entry[1].inWhichBlock = StartBlock;
+entry[1].createdTime = entry[0].createdTime;
+entry[1].isDirectory =1; 
+
+//root directory to disk
+if(LBAwrite(rootEntries, blocksNeed, StartBlock)!= blocksNeed)
+{
+	perror("Failed to write root directory");
+	free(rootEntries);
+	free(VCB);
+	return 1;
+}
+//VCB with root directory Location
+VCB->rootDir = StartBlock;
+
 		uint64_t write = LBAwrite(VCB, 1, 0);
-		if (write != 1) {
+		if (write != 1) 
+		{
 			perror("Can't write VCB to disk");
+			free(rootEntries);
 			free(VCB);
 			return 1;
 		}
 
+	free(rootEntries);
 	}
 
 	free(VCB);
