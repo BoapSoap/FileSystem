@@ -49,6 +49,60 @@ struct DirectoryEntry
 	uint8_t padding[11];
 };
 
+uint32_t allocate_blocks(uint32_t numBlocks, uint64_t blockSize, uint32_t mapStart, uint32_t mapLength, uint32_t tolBlocks) {
+	uint8_t* bitmap = NULL;
+
+	//loading bitmap
+
+	bitmap = malloc(mapLength * blockSize);
+	if (!bitmap)
+	{
+		perror("Failed to load bitmap");
+		return 1;
+	}
+	LBAread(bitmap, mapLength, mapStart);
+
+	// free blocks
+	uint32_t startBlock = 0;
+	uint32_t Freeblocks = 0;
+
+	//find free blocks
+	for (uint32_t i = 0; i < tolBlocks; i++) {
+		int byte = i / 8;
+		int bit = i % 8;
+
+		//checking for free blocks
+		if (!(bitmap[byte] & (1 << bit))) {
+			Freeblocks++;
+			if (Freeblocks == numBlocks) {
+				startBlock = i - numBlocks + 1;
+				break;
+			}
+		}
+		else {
+			Freeblocks = 0;
+			
+		}
+	}
+	if (Freeblocks < numBlocks) {
+		return -1;
+	}
+	//used blocks
+	for (uint32_t i = startBlock; i < startBlock + numBlocks; i++) {
+		int bytes = i / 8;
+		int bits = i % 8;
+
+		bitmap[bytes] |= (1 << bits);
+	}
+	//updates bitmap
+	LBAwrite(bitmap, mapLength, mapStart);
+
+	free(bitmap);
+
+	return startBlock;
+
+}
+
 int initFreeSpace(uint64_t numberOfBlocks, uint64_t blockSize) {
 
 	int bitMapNumBlocks = ceil(((float)numberOfBlocks / 8.0f) / (float)blockSize);
@@ -89,7 +143,7 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
 	printf("Initializing File System with %ld blocks with a block size of %ld\n", numberOfBlocks, blockSize);
 	/* TODO: Add any code you need to initialize your file system. */
 
-	struct VCBtype* VCB;
+	struct VCBtype* VCB = NULL;
 
 	VCB = malloc(blockSize);
 	if (!VCB)
@@ -135,12 +189,9 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
 		memset(rootEntries, 0, blocksNeed * blockSize);
 
 		//get blocks from free space
-
-		// TO DO NEED TO WRITE allocate_blocks()
-		
-		uint32_t StartBlock = allocate_blocks(blocksNeed);
+		uint32_t StartBlock = allocate_blocks(blocksNeed, blockSize, VCB->mapStart, VCB->mapLength, VCB->numberOfBlocks);
 		if (StartBlock == (uint32_t)-1) {
-			perror("Failed to allocate");
+			perror("Failed to allocate blocks");
 			free(rootEntries);
 			free(VCB);
 			return 1;
@@ -188,21 +239,5 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
 	}
 
 	free(VCB);
-	// TESTING FSINIT.C
-	void* testt = malloc(512);
-	LBAread(testt, 1, 0);
-
-	struct VCBtype* test = (struct VCBtype*)testt;
-	printf("----------------\n");
-	printf("TESTING FSINIT.C\n");
-	printf("----------------\n");
-	printf("Number of blocks : %d\n", test->numberOfBlocks);
-	printf("Block size : %d\n", test->blockSize);
-	printf("Map start : %d\n", test->mapStart);
-	printf("Map length : %d\n", test->mapLength);
-	printf("Root dir : %d\n", test->rootDir);
-	printf("Signature : %lld\n", test->signature);
-	printf("name : %s\n", test->name);
-
 	return 0;
 }
