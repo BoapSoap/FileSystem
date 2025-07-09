@@ -14,7 +14,6 @@
 *
 **************************************************************/
 
-
 #include <stdlib.h>
 #include <unistd.h>
 #include <sys/types.h>
@@ -183,6 +182,64 @@ uint64_t initFreeSpace(uint64_t numberOfBlocks, uint64_t blockSize) {
 	return bitMapNumBlocks;
 }
 
+uint32_t allocate_blocks(uint32_t numBlocks){
+	uint8_t *bitmap = NULL;
+	uint32_t tolBlocks =0;
+	
+	//loading bitmap
+	if(bitmap == NULL)
+	{
+		struct VCBtype vcb;
+		LBAread(&vcb, 1, 0);//reading location
+
+		bitmap = malloc(vcb.mapLength * vcb.blockSize);
+		if(bitmap == NULL)
+		{
+			perror("Failed to load bitmap");
+			return 1;
+		}
+		LBAread(bitmap, vcb.mapLength, vcb.mapStart);
+		tolBlocks = vcb.numberOfBlocks;
+		
+	}
+	// free blocks
+	uint32_t startBlock = 0;
+	uint32_t Freeblocks = 0;
+
+	//find free blocks
+	for(uint32_t i =0; i< tolBlocks; i++){
+		int byte = i/8;
+		int bit = i%8;
+		
+		//checking for free blocks
+		if(!(bitmap[byte] & (1 << bit))){
+			Freeblocks++;
+			if(Freeblocks == numBlocks){
+				startBlock = i - numBlocks +1;
+				 break;
+			}
+		}else {
+			Freeblocks =0;
+		}
+	}
+	if(Freeblocks < numBlocks){
+		return -1;
+	}
+	//used blocks
+	for(uint32_t i = startBlock; i < startBlock + numBlocks;i++){
+		int bytes = i/8;
+		int bits = i %8;
+
+		bitmap[bytes] |=( 1 << bits);
+	}
+	//updates bitmap
+	struct VCBtype vcb;
+	LBAread(&vcb, 1, 0);
+	LBAwrite(bitmap, vcb.mapLength, vcb.mapStart);
+
+	return startBlock;
+
+}
 	
 void exitFileSystem ()
 	{

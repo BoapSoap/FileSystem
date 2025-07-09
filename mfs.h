@@ -90,6 +90,7 @@ struct fs_stat
 	};
 
 int fs_stat(const char *path, struct fs_stat *buf);
+uint32_t allocate_blocks(uint32_t Blocks);
 
 #endif
 
