@@ -1,9 +1,9 @@
 /**************************************************************
 * Class::  CSC-415-0# Spring 2024
-* Name::
-* Student IDs::
-* GitHub-Name::
-* Group-Name::
+* Name:: Anmol Tadikonda, Yuhang Wei, Bryan Escobar, Edgar Jaquez
+* Student IDs:: 922643511, 923749629, 922876796, 923919292
+* GitHub-Name:: csc415-filesystem-JustinWei110
+* Group-Name:: Operating System 2
 * Project:: Basic File System
 *
 * File:: fsInit.c
@@ -24,30 +24,11 @@
 #include <time.h>
 
 #include "fsLow.h"
+#include "fsInit.h"
 #include "mfs.h"
 #include <math.h>
 
-struct VCBtype
-{
-	uint32_t numberOfBlocks;
-	uint32_t blockSize;
-	uint32_t mapStart;
-	uint32_t mapLength;
-	uint32_t rootDir;
-	long long signature;
-	char name[64];
-};
 
-
-struct DirectoryEntry
-{
-	char name[32];
-	uint32_t fileSize;
-	uint32_t inWhichBlock;
-	uint32_t createdTime;
-	uint8_t isDirectory;
-	uint8_t padding[11];
-};
 
 uint32_t allocate_blocks(uint32_t numBlocks, uint64_t blockSize, uint32_t mapStart, uint32_t mapLength, uint32_t tolBlocks) {
 	uint8_t* bitmap = NULL;
@@ -71,9 +52,11 @@ uint32_t allocate_blocks(uint32_t numBlocks, uint64_t blockSize, uint32_t mapSta
 		int byte = i / 8;
 		int bit = i % 8;
 
+	
 		//checking for free blocks
 		if (!(bitmap[byte] & (1 << bit))) {
 			Freeblocks++;
+			
 			if (Freeblocks == numBlocks) {
 				startBlock = i - numBlocks + 1;
 				break;
@@ -85,6 +68,7 @@ uint32_t allocate_blocks(uint32_t numBlocks, uint64_t blockSize, uint32_t mapSta
 		}
 	}
 	if (Freeblocks < numBlocks) {
+		
 		return -1;
 	}
 	//used blocks
