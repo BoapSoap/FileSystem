@@ -18,6 +18,8 @@
 
 #ifndef _MFS_H
 #define _MFS_H
+
+
 #include <sys/types.h>
 #include <unistd.h>
 #include <time.h>
@@ -55,7 +57,7 @@ typedef struct
 	/*****TO DO:  Fill in this structure with what your open/read directory needs  *****/
 	unsigned short  d_reclen;		/* length of this record */
 	unsigned short	dirEntryPosition;	/* which directory entry position, like file pos */
-	//DE *	directory;			/* Pointer to the loaded directory you want to iterate */
+	uint32_t dirBlock;			/* Pointer to the loaded directory you want to iterate */
 	struct fs_diriteminfo * di;		/* Pointer to the structure you return from read */
 	} fdDir;
 
@@ -80,7 +82,7 @@ int fs_delete(char* filename);	//removes a file
 struct fs_stat
 	{
 	off_t     st_size;    		/* total size, in bytes */
-	blksize_t st_blksize; 		/* blocksize for file system I/O */
+	__blksize_t st_blksize; 		/* blocksize for file system I/O */
 	blkcnt_t  st_blocks;  		/* number of 512B blocks allocated */
 	time_t    st_accesstime;   	/* time of last access */
 	time_t    st_modtime;   	/* time of last modification */
@@ -90,6 +92,4 @@ struct fs_stat
 	};
 
 int fs_stat(const char *path, struct fs_stat *buf);
-
 #endif
-
