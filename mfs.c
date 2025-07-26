@@ -13,16 +13,27 @@ typedef struct {
     char currentPath[MAXLENGTH];
     uint32_t currentBlock;
 } currentDir;
-currentDir cwd = { "/", 0 };
+currentDir cwd = { "/", 6 };
 
 //compare with the name
 uint32_t ParsePath(char* pathname) {
+
+    char tempString[MAXLENGTH];
+    strncpy(tempString, pathname, MAXLENGTH);
+
     //check the name is empty
-    if (pathname == NULL || strlen(pathname) == 0) {
+    if (tempString == NULL || strlen(tempString) == 0) {
         perror("Failed path!");
+        return -1;
     }
 
-    struct VCBtype* vcb = malloc(sizeof(struct VCBtype));
+    uint32_t block = 6;
+
+    if (strcmp(tempString, "/") == 0) {
+        return block;
+    }
+
+    struct VCBtype* vcb = malloc(512);
     //check VCB can allocate block
     if (!vcb) {
         perror("VCB allocated failed!");
@@ -44,26 +55,39 @@ uint32_t ParsePath(char* pathname) {
     //calculate the blocks what we needed
     uint32_t neededBlocks = (totalBytes + blockSize - 1) / blockSize;
 
-    struct DirectoryEntry* entries = malloc(blockSize * neededBlocks);
+    struct DirectoryEntry* entriesBuffer = malloc(blockSize * neededBlocks);
     //check entries is succeed
-    if (!entries) {
+    if (!entriesBuffer) {
         perror("Directory allocated failed!");
         return INVALIDBLOCK;
     }
 
-    LBAread(entries, neededBlocks, cwd.currentBlock);
+    char* token = strtok(tempString, "/");
+    while (token != NULL) {
 
-    //find the block
-    for (int i = 0; i < entriesCount; i++) {
-        if (strcmp(entries[i].name, pathname) == 0) {
-            uint32_t block = entries[i].inWhichBlock;
-            free(vcb);
-            free(entries);
-            return block;
+        //printf("%s\n", token);
+
+        int found = 0;
+
+        LBAread(entriesBuffer, neededBlocks, block);
+
+        //find the block
+        for (int i = 2; i < entriesCount; i++) {
+            if (strcmp(entriesBuffer[i].name, token) == 0) {
+                block = entriesBuffer[i].inWhichBlock;
+                found = 1;
+            }
         }
+        if (found == 0) {
+            printf("Could not find %s\n", token);
+            return INVALIDBLOCK;
+        }
+        token = strtok(NULL, "/");
+        
     }
-
-    return INVALIDBLOCK;
+    free(vcb);
+    free(entriesBuffer);
+    return block;
 
 }
 
@@ -74,7 +98,8 @@ int fs_setcwd(char* pathname) {
         perror("Failed path!");
         return -1;
     }
-
+    char tempString[MAXLENGTH];
+    strcpy(tempString, pathname);
     //check the block is valid
     uint32_t block = ParsePath(pathname);
     if (block == INVALIDBLOCK) {
@@ -82,13 +107,13 @@ int fs_setcwd(char* pathname) {
         return -1;
     }
 
-    struct VCBtype* vcb = malloc(sizeof(struct VCBtype));
+    struct VCBtype* vcb = malloc(512);
     //check VCB can allocate block
     if (!vcb) {
         perror("VCB allocated failed!");
         return -1;
     }
-
+    //printf("test\n");
     LBAread(vcb, 1, 0);
 
     //allocate directory block to read
@@ -110,13 +135,20 @@ int fs_setcwd(char* pathname) {
         perror("Directory allocated failed!");
         return -1;
     }
-
+    
     //read the content
     LBAread(entries, neededBlocks, block);
 
+
+    //printf("Setting %s to %s\n", cwd.currentPath, tempString);
+    //printf("Setting %d to %d\n", cwd.currentBlock, block);
+
     //set the path and blocks
-    strncpy(cwd.currentPath, pathname, MAXLENGTH);
+    strncpy(cwd.currentPath, tempString, MAXLENGTH);
     cwd.currentBlock = block;
+
+    //printf("New currentPath %s\n", cwd.currentPath);
+    
 
     //free memory to avoid leak
     free(vcb);
@@ -126,25 +158,23 @@ int fs_setcwd(char* pathname) {
 }
 
 
-char* fs_getcwd(char* pathname, size_t size) {
+char* fs_getcwd(char* buffer, size_t size) {
     //check pathbuffer is valid
-    if (pathname == NULL || size == 0) {
+    if (buffer == NULL || size == 0) {
         perror("No pathbuffer");
         return NULL;
     }
 
-    //set the current path to buffer, and in order to get path
-    strncpy(pathname, cwd.currentPath, size - 1);
+    //printf("Returning %s\n", cwd.currentPath);
 
-    //set the last char is '\0'
-    pathname[size - 1] = '\0';
+    strncpy(buffer, cwd.currentPath, size);
 
-    return pathname;
+    return buffer;
 }
 
 
 int fs_isFile(char* filename) {
-    //check filename is NULL or enmty
+    //check filename is NULL or empty
     if (filename == NULL || strlen(filename) == 0) {
         perror("No filename!");
         return 0;
@@ -157,7 +187,7 @@ int fs_isFile(char* filename) {
         return 0;
     }
 
-    struct VCBtype* vcb = malloc(sizeof(struct VCBtype));
+    struct VCBtype* vcb = malloc(512);
     //check VCB can allocate block
     if (!vcb) {
         perror("VCB allocated failed!");
@@ -189,6 +219,17 @@ int fs_isFile(char* filename) {
 
     //read the content
     LBAread(entries, neededBlocks, block);
+
+    struct DirectoryEntry* parentEntries = malloc(blockSize * neededBlocks);
+    //check entries is succeed
+    if (!parentEntries) {
+        perror("Directory allocated failed!");
+        free(entries);
+        free(vcb);
+        return -1;
+    }
+
+    LBAread(parentEntries, neededBlocks, entries[1].inWhichBlock);
 
     //search the last '/' to get the position
     char* lastSingal = strrchr(filename, '/');
@@ -201,18 +242,21 @@ int fs_isFile(char* filename) {
 
     //search and compare with the filename in directory
     for (int i = 0; i < entriesCount; i++) {
-        if (strcmp(entries[i].name, lastSingal) == 0 && entries[i].isDirectory == 0) {
+        if (strcmp(parentEntries[i].name, lastSingal) == 0 && parentEntries[i].isDirectory == 0) {
             return 1;
         }
     }
 
+    free(entries);
+    free(parentEntries);
+    free(vcb);
     return 0;
 
 }
 
 
 int fs_isDir(char* pathname) {
-    //check pathname is NULL or enmty
+    //check filename is NULL or empty
     if (pathname == NULL || strlen(pathname) == 0) {
         perror("No filename!");
         return 0;
@@ -225,7 +269,7 @@ int fs_isDir(char* pathname) {
         return 0;
     }
 
-    struct VCBtype* vcb = malloc(sizeof(struct VCBtype));
+    struct VCBtype* vcb = malloc(512);
     //check VCB can allocate block
     if (!vcb) {
         perror("VCB allocated failed!");
@@ -258,6 +302,17 @@ int fs_isDir(char* pathname) {
     //read the content
     LBAread(entries, neededBlocks, block);
 
+    struct DirectoryEntry* parentEntries = malloc(blockSize * neededBlocks);
+    //check entries is succeed
+    if (!parentEntries) {
+        perror("Directory allocated failed!");
+        free(entries);
+        free(vcb);
+        return -1;
+    }
+
+    LBAread(parentEntries, neededBlocks, entries[1].inWhichBlock);
+
     //search the last '/' to get the position
     char* lastSingal = strrchr(pathname, '/');
     if (lastSingal == NULL) {
@@ -267,13 +322,16 @@ int fs_isDir(char* pathname) {
         lastSingal = lastSingal + 1;
     }
 
-    //search and compare with the pathname 
+    //search and compare with the filename in directory
     for (int i = 0; i < entriesCount; i++) {
-        if (strcmp(entries[i].name, lastSingal) == 0 && entries[i].isDirectory == 1) {
+        if (strcmp(parentEntries[i].name, lastSingal) == 0 && parentEntries[i].isDirectory == 1) {
             return 1;
         }
     }
 
+    free(entries);
+    free(parentEntries);
+    free(vcb);
     return 0;
 }
 
@@ -281,19 +339,25 @@ int fs_isDir(char* pathname) {
 int fs_mkdir(const char* pathname, mode_t mode) {
     // Check if path is NULL or too long
 
+    char tempName[MAXLENGTH];
+
+    strcpy(tempName, pathname);
+    if (ParsePath(tempName) != INVALIDBLOCK) {
+        printf("Directory already exists");
+        return -1;
+    }
+
     char* modPathname = pathname;
+    //printf("modPathname\n");
 
     size_t length = strlen(modPathname);
+    //printf("length\n");
 
     if (modPathname == NULL || length >= MAXLENGTH) {
         errno = ENAMETOOLONG;
         return -1;
     }
-
-    if (ParsePath(modPathname) != INVALIDBLOCK) {
-        printf("Directory already exists");
-        return -1;
-    }
+    //printf("errorcheck\n");
 
     char dirName[32];
 
@@ -308,12 +372,13 @@ int fs_mkdir(const char* pathname, mode_t mode) {
             break;
         }
     }
+    //printf("backwardforloop\n");
 
 
     // Write last word to a separate variable
     int j = 0;
 
-    for (int i = length - 1 - count; i < length; i++) {
+    for (int i = length - count; i < length; i++) {
         if (j >= 32) {
             printf("Directory name is too large");
             return -1;
@@ -321,11 +386,15 @@ int fs_mkdir(const char* pathname, mode_t mode) {
         dirName[j] = modPathname[i];
         j++;
     }
+    //printf("forwardforloop\n");
 
-    modPathname[length - 1 - count - 1] = '\0'; // Cut off the last word so we can use this for ParsePath
-
+    modPathname[length - count] = '\0'; // Cut off the last word so we can use this for ParsePath
+    //printf("modPathname : %s\n", modPathname);
+    //printf("dirName : %s\n", dirName);
+    if (strcmp(modPathname, "/") != 0) {
+        modPathname[strlen(modPathname) - 1] = '\0';
+    }
     int parentBlock = ParsePath(modPathname);
-
     struct DirectoryEntry* parentEntries = malloc(512 * 6); // Allocates memory for parent directory entries
     if (!parentEntries) return -1;
     LBAread(parentEntries, 6, parentBlock); // Reads the directory
@@ -333,27 +402,36 @@ int fs_mkdir(const char* pathname, mode_t mode) {
     uint32_t newDirStartBlock = allocate_blocks(6);
 
     struct DirectoryEntry parentInfo = parentEntries[0];
+    strcpy(parentInfo.name, "..");
     struct DirectoryEntry newDirInfo;
 
     for (int i = 2; i < 50; i++) { // Goes through entries
         if (!parentEntries[i].name[0]) {   // Stops if empty
-            strcpy(newDirInfo.name, dirName);
+            strcpy(newDirInfo.name, ".");
             newDirInfo.inWhichBlock = newDirStartBlock;
             newDirInfo.createdTime = time(NULL);
             newDirInfo.isDirectory = 1;
             newDirInfo.fileSize = 50 * 60;
             parentEntries[i] = newDirInfo;
+            strcpy(parentEntries[i].name, dirName);
             break;
         }
     }
-    
+
     struct DirectoryEntry* newDirEntries = malloc(512 * 6); // Allocates memory for directory entries
     if (!newDirEntries) return -1;
     LBAread(newDirEntries, 6, newDirStartBlock); // Reads the directory
 
     // Set first two entries of our new directory
+    memset(newDirEntries, 0, 512 * 6);
     newDirEntries[0] = newDirInfo;
     newDirEntries[1] = parentInfo;
+
+    LBAwrite(parentEntries, 6, parentBlock);
+    LBAwrite(newDirEntries, 6, newDirStartBlock);
+
+    free(parentEntries);
+    free(newDirEntries);
 
     // Success
     return 0;
@@ -362,19 +440,35 @@ int fs_mkdir(const char* pathname, mode_t mode) {
 
 fdDir* fs_opendir(const char* pathname) {
 
+    //printf("pathname : %s\n", pathname);
 
     uint32_t block = ParsePath(pathname);
+    //printf("ParsePath completed\n");
+
+    //printf("block : %d\n", block);
 
     struct DirectoryEntry* dir = malloc(512 * 6);
-    LBAread(dir, 6, block);  // Loads the directory
+    if (!dir) {
+        perror("dir malloc failed in fs_opendir\n");
+        return -1;
+    }
 
-    fdDir* fddir;
+    LBAread(dir, 6, block);  // Loads the directory
+    fdDir* fddir = malloc(sizeof(fdDir));
+    if (!fddir) {
+        perror("fddir malloc failed in fs_opendir\n");
+        return -1;
+    }
 
     fddir->d_reclen = dir[0].fileSize;
+    //printf("reclen\n");
+    fddir->dirBlock = block;
+    //printf("fddir\n");
     fddir->dirEntryPosition = 0;
     fddir->di = fs_readdir(fddir);
-    fddir->dirBlock = block;
-
+    //printf("readdir\n");
+    fddir->dirEntryPosition = 0;
+    //printf("direntryposition\n");
     return fddir;
 
 }
@@ -382,17 +476,40 @@ fdDir* fs_opendir(const char* pathname) {
 
 struct fs_diriteminfo* fs_readdir(fdDir* DIRdirp) {
    
-    struct fs_diriteminfo* itemInfo;
+    struct fs_diriteminfo* itemInfo = malloc(sizeof(*itemInfo));
 
     struct DirectoryEntry* dir = malloc(512 * 6);
+    //printf("readdir malloced\n");
     LBAread(dir, 6, DIRdirp->dirBlock);  // Loads the directory
 
-    itemInfo->d_reclen = dir[DIRdirp->dirEntryPosition].fileSize;
-    strcpy(itemInfo->d_name, dir[DIRdirp->dirEntryPosition].name);
+    while (DIRdirp->dirEntryPosition < 50) {
+        if (!dir[DIRdirp->dirEntryPosition].name || dir[DIRdirp->dirEntryPosition].name[0] == 0) {
+            DIRdirp->dirEntryPosition++;
+            continue;
+        }
+        else {
+            itemInfo->d_reclen = dir[DIRdirp->dirEntryPosition].fileSize;
 
-    DIRdirp->dirEntryPosition++;
+            strcpy(itemInfo->d_name, dir[DIRdirp->dirEntryPosition].name);
 
-    return itemInfo;
+            DIRdirp->dirEntryPosition++;
+            break;
+        }
+    }
+    
+    
+    free(dir);
+
+    //printf("Found entry %s\n", itemInfo->d_name);
+
+    if (DIRdirp->dirEntryPosition == 50) {
+        return NULL;
+    }
+    else {
+        return itemInfo;
+    }
+    
+    
 
 }
 
@@ -403,8 +520,12 @@ int fs_closedir(fdDir* dirp) {
         printf("Error: Cannot close directory - pointer is NULL!\n");
         return -1;
     }
-
+    
     // Free used memory
+    if(dirp->di) {
+        free(dirp->di);
+    }
+
     free(dirp);
 
     return 0;
@@ -440,6 +561,10 @@ int fs_delete(char* filename) {
             return 0;
         }
     }
+
+    printf("File not found\n");
+    return -1;
+
 }
 
 // Removes directory if empty 
@@ -452,6 +577,7 @@ int fs_rmdir(const char* pathname) {
 
     for (int i = 2; i < 50; i++) { // Goes through entries
         if (dir[i].name[0]) {   // Stops if something's inside
+            printf("Directory cannot be removed because it is not empty\n");
             return free(dir), -1; // If not empty returns error
         }
     }
@@ -461,13 +587,15 @@ int fs_rmdir(const char* pathname) {
     LBAread(parentDir, 6, dir[1].inWhichBlock); // Loads the parent directory
 
     for (int i = 2; i < 50; i++) { //Goes through entries
-        if (!strcmp(parentDir[i].name, dir[0].name)) {   // Stops if found directory entry in parent directory for this directory
+        if (parentDir[i].inWhichBlock == block) {   // Stops if found directory entry in parent directory for this directory
             parentDir[i].name[0] = 0; // Marks as deleted
         }
     }
 
     deallocate_blocks(block, 512 * 6); // Deallocate blocks from bitmap
+    LBAwrite(parentDir, 6, dir[1].inWhichBlock);
     LBAwrite(dir, 6, block); // This writes back
+    free(parentDir);
     free(dir);    // Free memory
     return 0;
 }

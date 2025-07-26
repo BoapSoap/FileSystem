@@ -28,10 +28,10 @@
 #include "mfs.h"
 #include <math.h>
 
-uint32_t mapStart = 0;
-uint32_t mapLength = 0;
-uint32_t tolBlocks = 0;
-uint32_t blockSize = 0;
+static uint32_t mapStart = 0;
+static uint32_t mapLength = 0;
+static uint32_t tolBlocks = 0;
+static uint32_t blockSize = 0;
 
 int deallocate_blocks(uint32_t blockStart, uint32_t size) {
 	uint8_t* bitmap = NULL;
@@ -61,6 +61,7 @@ int deallocate_blocks(uint32_t blockStart, uint32_t size) {
 
 	LBAwrite(bitmap, mapLength, mapStart);
 	free(bitmap);
+	return 0; 
 }
 
 uint32_t allocate_blocks(uint32_t numBlocks) {
@@ -119,7 +120,7 @@ uint32_t allocate_blocks(uint32_t numBlocks) {
 int initFreeSpace(uint64_t numberOfBlocks) {
 
 	int bitMapNumBlocks = ceil(((float)numberOfBlocks / 8.0f) / (float)blockSize);
-
+	
 	u_int8_t* spaceBitMap = calloc(1, blockSize * bitMapNumBlocks);
 	if (!spaceBitMap) {
 		perror("Can't allocate bitmap");
@@ -131,6 +132,7 @@ int initFreeSpace(uint64_t numberOfBlocks) {
 		int offset = i % 8;
 		spaceBitMap[index] |= (1 << offset);
 	}
+	
 
 	uint64_t write = LBAwrite(spaceBitMap, bitMapNumBlocks, 1);
 	if (write != bitMapNumBlocks) {
@@ -146,6 +148,7 @@ int initFreeSpace(uint64_t numberOfBlocks) {
 
 int initFileSystem(uint64_t numberOfBlocks, uint64_t givenBlockSize)
 {
+	blockSize = givenBlockSize;
 	printf("Initializing File System with %ld blocks with a block size of %ld\n", numberOfBlocks, givenBlockSize);
 
 	struct VCBtype* VCB = NULL;
@@ -170,6 +173,10 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t givenBlockSize)
 
 		// Initialize free space
 		int bitMapNumBlocks = initFreeSpace(numberOfBlocks);
+
+		mapStart = 1;
+		mapLength = bitMapNumBlocks;
+		tolBlocks = numberOfBlocks;
 
 		VCB->mapStart = 1;
 		VCB->mapLength = bitMapNumBlocks;

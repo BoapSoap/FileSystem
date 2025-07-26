@@ -21,7 +21,7 @@
 #include <fcntl.h>
 #include "b_io.h"
 #include "fsInit.h"
-
+#include "mfs.h"
 #define MAXFCBS 20
 #define B_CHUNK_SIZE 512
 
@@ -150,16 +150,39 @@ b_io_fd b_open(char* filename, int flags)
 // Interface to seek function	
 int b_seek(b_io_fd fd, off_t offset, int whence)
 {
-	if (startup == 0) b_init();  //Initialize our system
+    if (startup == 0) b_init();  //Initialize our system
 
-	// check that fd is between 0 and (MAXFCBS-1)
-	if ((fd < 0) || (fd >= MAXFCBS))
-	{
-		return (-1); 					//invalid file descriptor
-	}
+    // check that fd is between 0 and (MAXFCBS-1)
+    if ((fd < 0) || (fd >= MAXFCBS))
+    {
+        return (-1);                     //invalid file descriptor
+    }
 
+    //check the fi 
+    if (fcbArray[fd].fi == NULL) {
+        perror("Open failed!");
+        return -1;
+    }
 
-	return (0); //Change this
+    //keep tracking the position
+    int newPosition = 0;
+
+    //confirm the position
+    if (whence == SEEK_SET) {
+        newPosition = offset;
+    } else if (whence == SEEK_CUR) {
+        newPosition = fcbArray[fd].index + offset;
+    } else if (whence == SEEK_END) {
+        newPosition = fcbArray[fd].fi->fileSize + offset;
+    } else {
+        perror("Failed position!");
+        return -1;
+    }
+
+    //update the position
+    fcbArray[fd].index = newPosition;
+
+    return newPosition;
 }
 
 
@@ -167,16 +190,60 @@ int b_seek(b_io_fd fd, off_t offset, int whence)
 // Interface to write function	
 int b_write(b_io_fd fd, char* buffer, int count)
 {
-	if (startup == 0) b_init();  //Initialize our system
+    if (startup == 0) b_init();  //Initialize our system
 
-	// check that fd is between 0 and (MAXFCBS-1)
-	if ((fd < 0) || (fd >= MAXFCBS))
-	{
-		return (-1); 					//invalid file descriptor
-	}
+    // check that fd is between 0 and (MAXFCBS-1)
+    if ((fd < 0) || (fd >= MAXFCBS))
+    {
+        return (-1);                     //invalid file descriptor
+    }
 
+    //check the fi 
+    if (fcbArray[fd].fi == NULL) {
+        perror("Open failed!");
+        return -1;
+    }
 
-	return (0); //Change this
+    //keep tracking the number we wrote
+    int written = 0;
+
+    while (written < count) {
+        //calculate the index position
+        int index = fcbArray[fd].index;
+
+        //calculate the block
+        int blockNumber = index / B_CHUNK_SIZE;
+        int offset = index % B_CHUNK_SIZE;
+
+        //calculate the remaining space we can write
+        int remainingToWrite = B_CHUNK_SIZE - offset;
+        int neededToWrite = count - written;
+        int actualToWrite = remainingToWrite;
+        if (remainingToWrite > neededToWrite) {
+            actualToWrite = neededToWrite;
+        }
+
+        //read the content to buffer
+        LBAread(fcbArray[fd].buf, 1, fcbArray[fd].fi->location + blockNumber);
+
+        //copy the content to the buffer
+        memcpy((char *)fcbArray[fd].buf + offset, buffer + written, actualToWrite);
+
+        //write to the disk and check if write is succeed
+        if (LBAwrite(fcbArray[fd].buf, 1, fcbArray[fd].fi->location + blockNumber) != 1) {
+            perror("Failed to write!");
+            return -1;
+        }
+
+        //track the number we write to calculate the position
+        fcbArray[fd].index += actualToWrite;
+        written += actualToWrite;
+    }
+
+    //keep tracking the size of file
+    fcbArray[fd].fi->fileSize = fcbArray[fd].index;
+
+    return written;
 }
 
 
