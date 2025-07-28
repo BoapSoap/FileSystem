@@ -78,7 +78,7 @@ dispatch_t dispatchTable[] = {
 	{"md", cmd_md, "Make a new directory"},
 	{"rm", cmd_rm, "Removes a file or directory"},
         {"touch",cmd_touch, "Touches/Creates a file"},
-        {"cat", cmd_cat, "Limited version of cat that displace the file to the console"},
+        {"cat", cmd_cat, "Limited version of cat that displaces the file to the console"},
 	{"cp2l", cmd_cp2l, "Copies a file from the test file system to the linux file system"},
 	{"cp2fs", cmd_cp2fs, "Copies a file from the Linux file system to the test file system"},
 	{"cd", cmd_cd, "Changes directory"},
@@ -361,9 +361,38 @@ int cmd_cp (int argcnt, char *argvec[])
 ****************************************************/
 int cmd_mv (int argcnt, char *argvec[])
 	{
-#if (CMDMV_ON == 1)				
-	return -99;
-	// **** TODO ****  For you to implement	
+#if (CMDMV_ON == 1)	
+
+	char* src;
+	char* dest;
+
+	switch (argcnt)
+	{
+	case 2:	//only one name provided
+		printf("Usage: mv srcfile [destfile]\n");
+		return (-1);
+
+	case 3:
+		src = argvec[1];
+		dest = argvec[2];
+		break;
+
+	default:
+		printf("Usage: mv srcfile [destfile]\n");
+		return (-1);
+	}
+
+	char* touch[] = { "touch", dest };
+	cmd_touch(2, touch);
+
+	char* cp[] = { "cp", src, dest };
+	cmd_cp(3, cp);
+
+	char* rm[] = { "rm", src };
+	cmd_rm(2, rm);
+
+	return 0;
+	
 #endif
 	return 0;
 	}
@@ -412,7 +441,7 @@ int cmd_rm (int argcnt, char *argvec[])
 		return (fs_delete(path));
 		}	
 		
-	printf("The path %s is neither a file not a directory\n", path);
+	printf("The path %s is neither a file nor a directory\n", path);
 #endif
 	return -1;
 	}

@@ -254,6 +254,12 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t givenBlockSize)
 
 		free(rootEntries);
 	}
+	else {
+		mapStart = VCB->mapStart;
+		mapLength = VCB->mapLength;
+		tolBlocks = VCB->numberOfBlocks;
+		blockSize = VCB->blockSize;
+	}
 
 	free(VCB);
 	return 0;

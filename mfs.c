@@ -18,6 +18,11 @@ currentDir cwd = { "/", 6 };
 //compare with the name
 uint32_t ParsePath(char* pathname) {
 
+    if (pathname[0] != '/') {
+        printf("Invalid pathname, needs a forward slash at beginning\n");
+        return -1;
+    }
+
     char tempString[MAXLENGTH];
     strncpy(tempString, pathname, MAXLENGTH);
 
@@ -79,7 +84,7 @@ uint32_t ParsePath(char* pathname) {
             }
         }
         if (found == 0) {
-            printf("Could not find %s\n", token);
+          //  printf("Could not find %s\n", token);
             return INVALIDBLOCK;
         }
         token = strtok(NULL, "/");
@@ -174,15 +179,37 @@ char* fs_getcwd(char* buffer, size_t size) {
 
 
 int fs_isFile(char* filename) {
+
+    char tempString[MAXLENGTH];
+
     //check filename is NULL or empty
     if (filename == NULL || strlen(filename) == 0) {
         perror("No filename!");
         return 0;
     }
 
+    strcpy(tempString, filename);
+
+    int fileBlockNum = ParsePath(tempString);
+
+    char* lastSlash = strrchr(tempString, '/');
+
+    if (lastSlash == NULL) {
+        printf("No forward slash in pathname\n");
+        return -1;
+    }
+    else {
+        lastSlash[1] = '\0';
+    }
+
+    //printf("tempString : %s\n", tempString);
+
+    int dirBlock = ParsePath(tempString);
+
+    //printf("dirBlock : %d\n", dirBlock);
+
     //check if block is valid
-    uint32_t block = ParsePath(filename);
-    if (block == INVALIDBLOCK) {
+    if (dirBlock == INVALIDBLOCK) {
         perror("Invalid block!");
         return 0;
     }
@@ -209,45 +236,23 @@ int fs_isFile(char* filename) {
     //calculate the blocks what we needed
     uint32_t neededBlocks = (totalBytes + blockSize - 1) / blockSize;
 
-    struct DirectoryEntry* entries = malloc(blockSize * neededBlocks);
-    //check entries is succeed
-    if (!entries) {
-        perror("Directory allocated failed!");
-        free(vcb);
-        return -1;
-    }
-
-    //read the content
-    LBAread(entries, neededBlocks, block);
-
     struct DirectoryEntry* parentEntries = malloc(blockSize * neededBlocks);
     //check entries is succeed
     if (!parentEntries) {
         perror("Directory allocated failed!");
-        free(entries);
         free(vcb);
         return -1;
     }
 
-    LBAread(parentEntries, neededBlocks, entries[1].inWhichBlock);
-
-    //search the last '/' to get the position
-    char* lastSingal = strrchr(filename, '/');
-    if (lastSingal == NULL) {
-        lastSingal = filename;
-    }
-    else {
-        lastSingal = lastSingal + 1;
-    }
+    LBAread(parentEntries, neededBlocks, dirBlock);
 
     //search and compare with the filename in directory
     for (int i = 0; i < entriesCount; i++) {
-        if (strcmp(parentEntries[i].name, lastSingal) == 0 && parentEntries[i].isDirectory == 0) {
+        if ((parentEntries[i].inWhichBlock == fileBlockNum) && (parentEntries[i].isDirectory == 0)) {
             return 1;
         }
     }
 
-    free(entries);
     free(parentEntries);
     free(vcb);
     return 0;
@@ -256,15 +261,36 @@ int fs_isFile(char* filename) {
 
 
 int fs_isDir(char* pathname) {
+    char tempString[MAXLENGTH];
+
     //check filename is NULL or empty
     if (pathname == NULL || strlen(pathname) == 0) {
         perror("No filename!");
         return 0;
     }
 
+    strcpy(tempString, pathname);
+
+    int fileBlockNum = ParsePath(tempString);
+
+    char* lastSlash = strrchr(tempString, '/');
+
+    if (lastSlash == NULL) {
+        printf("No forward slash in pathname\n");
+        return -1;
+    }
+    else {
+        lastSlash[1] = '\0';
+    }
+
+    //printf("tempString : %s\n", tempString);
+
+    int dirBlock = ParsePath(tempString);
+
+    //printf("dirBlock : %d\n", dirBlock);
+
     //check if block is valid
-    uint32_t block = ParsePath(pathname);
-    if (block == INVALIDBLOCK) {
+    if (dirBlock == INVALIDBLOCK) {
         perror("Invalid block!");
         return 0;
     }
@@ -291,45 +317,23 @@ int fs_isDir(char* pathname) {
     //calculate the blocks what we needed
     uint32_t neededBlocks = (totalBytes + blockSize - 1) / blockSize;
 
-    struct DirectoryEntry* entries = malloc(blockSize * neededBlocks);
-    //check entries is succeed
-    if (!entries) {
-        perror("Directory allocated failed!");
-        free(vcb);
-        return -1;
-    }
-
-    //read the content
-    LBAread(entries, neededBlocks, block);
-
     struct DirectoryEntry* parentEntries = malloc(blockSize * neededBlocks);
     //check entries is succeed
     if (!parentEntries) {
         perror("Directory allocated failed!");
-        free(entries);
         free(vcb);
         return -1;
     }
 
-    LBAread(parentEntries, neededBlocks, entries[1].inWhichBlock);
-
-    //search the last '/' to get the position
-    char* lastSingal = strrchr(pathname, '/');
-    if (lastSingal == NULL) {
-        lastSingal = pathname;
-    }
-    else {
-        lastSingal = lastSingal + 1;
-    }
+    LBAread(parentEntries, neededBlocks, dirBlock);
 
     //search and compare with the filename in directory
     for (int i = 0; i < entriesCount; i++) {
-        if (strcmp(parentEntries[i].name, lastSingal) == 0 && parentEntries[i].isDirectory == 1) {
+        if ((parentEntries[i].inWhichBlock == fileBlockNum) && (parentEntries[i].isDirectory == 1)) {
             return 1;
         }
     }
 
-    free(entries);
     free(parentEntries);
     free(vcb);
     return 0;
@@ -343,11 +347,11 @@ int fs_mkdir(const char* pathname, mode_t mode) {
 
     strcpy(tempName, pathname);
     if (ParsePath(tempName) != INVALIDBLOCK) {
-        printf("Directory already exists");
+        printf("Directory already exists\n");
         return -1;
     }
 
-    char* modPathname = pathname;
+    char* modPathname = tempName;
     //printf("modPathname\n");
 
     size_t length = strlen(modPathname);
@@ -386,6 +390,8 @@ int fs_mkdir(const char* pathname, mode_t mode) {
         dirName[j] = modPathname[i];
         j++;
     }
+
+    dirName[j] = '\0';
     //printf("forwardforloop\n");
 
     modPathname[length - count] = '\0'; // Cut off the last word so we can use this for ParsePath
@@ -400,6 +406,10 @@ int fs_mkdir(const char* pathname, mode_t mode) {
     LBAread(parentEntries, 6, parentBlock); // Reads the directory
 
     uint32_t newDirStartBlock = allocate_blocks(6);
+    if (newDirStartBlock == -1) {
+        printf("Cannot allocate enough blocks for directory\n");
+        return -1;
+    }
 
     struct DirectoryEntry parentInfo = parentEntries[0];
     strcpy(parentInfo.name, "..");
@@ -548,14 +558,48 @@ int fs_stat(const char* path, struct fs_stat* stat) {
 
 // Delete the file from the directory
 int fs_delete(char* filename) {
+
+    char tempString[MAXLENGTH];
+
+    //check filename is NULL or empty
+    if (filename == NULL || strlen(filename) == 0) {
+        perror("No filename!");
+        return 0;
+    }
+
+    strcpy(tempString, filename);
+
+    int fileBlockNum = ParsePath(tempString);
+
+    char* lastSlash = strrchr(tempString, '/');
+
+    if (lastSlash == NULL) {
+        printf("No forward slash in pathname\n");
+        return -1;
+    }
+    else {
+        lastSlash[1] = '\0';
+    }
+
+    //printf("tempString : %s\n", tempString);
+
+    int dirBlock = ParsePath(tempString);
+
+    //printf("dirBlock : %d\n", dirBlock);
+
+    //check if block is valid
+    if (dirBlock == INVALIDBLOCK) {
+        perror("Invalid block!");
+        return 0;
+    }
+
     struct DirectoryEntry* dir = malloc(512 * 6); // Load the directory
-    int block = cwd.currentBlock;   // Get the block location
-    LBAread(dir, 6, block);   // Read from disk
+    LBAread(dir, 6, dirBlock);   // Read from disk
 
     for (int i = 0; i < 50; i++) { //Goes through directory entires
-        if (!strcmp(filename, dir[i].name)) {  // Checks name match in directoy
+        if (dir[i].inWhichBlock == fileBlockNum) {  // Checks if block matches
             dir[i].name[0] = 0;   // Marks as deleted
-            LBAwrite(dir, 6, block);
+            LBAwrite(dir, 6, dirBlock);
             deallocate_blocks(dir[i].inWhichBlock, dir[i].fileSize); // Deallocate blocks from bitmap
             free(dir);   // Frees memory
             return 0;
