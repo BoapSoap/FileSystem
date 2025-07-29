@@ -1,5 +1,5 @@
 /**************************************************************
-* Class::  CSC-415-0# Spring 2024
+* Class::  CSC-415-01 Summer 2025
 * Name:: Anmol Tadikonda, Yuhang Wei, Bryan Escobar, Edgar Jaquez
 * Student IDs:: 922643511, 923749629, 922876796, 923919292
 * GitHub-Name:: csc415-filesystem-JustinWei110
@@ -8,9 +8,9 @@
 *
 * File:: fsInit.c
 *
-* Description:: Main driver for file system assignment.
+* Description:: The implementation for the main driver for file system assignment.
 *
-* This file is where you will start and initialize your system
+* 
 *
 **************************************************************/
 
@@ -28,9 +28,43 @@
 #include "mfs.h"
 #include <math.h>
 
+static uint32_t mapStart = 0;
+static uint32_t mapLength = 0;
+static uint32_t tolBlocks = 0;
+static uint32_t blockSize = 0;
 
+int deallocate_blocks(uint32_t blockStart, uint32_t size) {
+	uint8_t* bitmap = NULL;
 
-uint32_t allocate_blocks(uint32_t numBlocks, uint64_t blockSize, uint32_t mapStart, uint32_t mapLength, uint32_t tolBlocks) {
+	uint32_t numBlocks = ceil(size / blockSize);
+
+	bitmap = malloc(mapLength * blockSize);
+	if (!bitmap)
+	{
+		perror("Failed to load bitmap");
+		return 1;
+	}
+	LBAread(bitmap, mapLength, mapStart);
+
+	for (uint32_t i = blockStart; i < blockStart + numBlocks; i++) {
+
+		if (i > tolBlocks) {
+			printf("Tried to deallocate out of disk");
+			return 1;
+		}
+
+		int byte = i / 8;
+		int bit = i % 8;
+
+		bitmap[byte] &= ~(1 << bit);
+	}
+
+	LBAwrite(bitmap, mapLength, mapStart);
+	free(bitmap);
+	return 0; 
+}
+
+uint32_t allocate_blocks(uint32_t numBlocks) {
 	uint8_t* bitmap = NULL;
 
 	//loading bitmap
@@ -52,11 +86,9 @@ uint32_t allocate_blocks(uint32_t numBlocks, uint64_t blockSize, uint32_t mapSta
 		int byte = i / 8;
 		int bit = i % 8;
 
-	
 		//checking for free blocks
 		if (!(bitmap[byte] & (1 << bit))) {
 			Freeblocks++;
-			
 			if (Freeblocks == numBlocks) {
 				startBlock = i - numBlocks + 1;
 				break;
@@ -64,11 +96,9 @@ uint32_t allocate_blocks(uint32_t numBlocks, uint64_t blockSize, uint32_t mapSta
 		}
 		else {
 			Freeblocks = 0;
-			
 		}
 	}
 	if (Freeblocks < numBlocks) {
-		
 		return -1;
 	}
 	//used blocks
@@ -87,10 +117,10 @@ uint32_t allocate_blocks(uint32_t numBlocks, uint64_t blockSize, uint32_t mapSta
 
 }
 
-int initFreeSpace(uint64_t numberOfBlocks, uint64_t blockSize) {
+int initFreeSpace(uint64_t numberOfBlocks) {
 
 	int bitMapNumBlocks = ceil(((float)numberOfBlocks / 8.0f) / (float)blockSize);
-
+	
 	u_int8_t* spaceBitMap = calloc(1, blockSize * bitMapNumBlocks);
 	if (!spaceBitMap) {
 		perror("Can't allocate bitmap");
@@ -102,6 +132,7 @@ int initFreeSpace(uint64_t numberOfBlocks, uint64_t blockSize) {
 		int offset = i % 8;
 		spaceBitMap[index] |= (1 << offset);
 	}
+	
 
 	uint64_t write = LBAwrite(spaceBitMap, bitMapNumBlocks, 1);
 	if (write != bitMapNumBlocks) {
@@ -115,21 +146,14 @@ int initFreeSpace(uint64_t numberOfBlocks, uint64_t blockSize) {
 	return bitMapNumBlocks;
 }
 
-
-void exitFileSystem()
+int initFileSystem(uint64_t numberOfBlocks, uint64_t givenBlockSize)
 {
-	printf("System exiting\n");
-}
-
-
-int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
-{
-	printf("Initializing File System with %ld blocks with a block size of %ld\n", numberOfBlocks, blockSize);
-	/* TODO: Add any code you need to initialize your file system. */
+	blockSize = givenBlockSize;
+	printf("Initializing File System with %ld blocks with a block size of %ld\n", numberOfBlocks, givenBlockSize);
 
 	struct VCBtype* VCB = NULL;
 
-	VCB = malloc(blockSize);
+	VCB = malloc(givenBlockSize);
 	if (!VCB)
 	{
 		perror("Can't allocate VCB");
@@ -143,12 +167,16 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
 
 		// If it doesn't then initialize it
 		VCB->numberOfBlocks = numberOfBlocks;
-		VCB->blockSize = blockSize;
+		VCB->blockSize = givenBlockSize;
 		VCB->signature = PART_SIGNATURE;
 
 
 		// Initialize free space
-		int bitMapNumBlocks = initFreeSpace(numberOfBlocks, blockSize);
+		int bitMapNumBlocks = initFreeSpace(numberOfBlocks);
+
+		mapStart = 1;
+		mapLength = bitMapNumBlocks;
+		tolBlocks = numberOfBlocks;
 
 		VCB->mapStart = 1;
 		VCB->mapLength = bitMapNumBlocks;
@@ -172,8 +200,13 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
 		//Initialize to 0
 		memset(rootEntries, 0, blocksNeed * blockSize);
 
+		mapStart = VCB->mapStart;
+		mapLength = VCB->mapLength;
+		tolBlocks = VCB->numberOfBlocks;
+		blockSize = VCB->blockSize;
+
 		//get blocks from free space
-		uint32_t StartBlock = allocate_blocks(blocksNeed, blockSize, VCB->mapStart, VCB->mapLength, VCB->numberOfBlocks);
+		uint32_t StartBlock = allocate_blocks(blocksNeed);
 		if (StartBlock == (uint32_t)-1) {
 			perror("Failed to allocate blocks");
 			free(rootEntries);
@@ -221,7 +254,18 @@ int initFileSystem(uint64_t numberOfBlocks, uint64_t blockSize)
 
 		free(rootEntries);
 	}
+	else {
+		mapStart = VCB->mapStart;
+		mapLength = VCB->mapLength;
+		tolBlocks = VCB->numberOfBlocks;
+		blockSize = VCB->blockSize;
+	}
 
 	free(VCB);
 	return 0;
+}
+
+void exitFileSystem()
+{
+	printf("System exiting\n");
 }

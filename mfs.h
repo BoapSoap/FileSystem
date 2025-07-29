@@ -1,23 +1,25 @@
 /**************************************************************
-* Class::  CSC-415-0# Spring 2024
-* Name::
-* Student IDs::
-* GitHub-Name::
-* Group-Name::
+* Class::  CSC-415-01 Summer 2025
+* Name:: Anmol Tadikonda, Yuhang Wei, Bryan Escobar, Edgar Jaquez
+* Student IDs:: 922643511, 923749629, 922876796, 923919292
+* GitHub-Name:: csc415-filesystem-JustinWei110
+* Group-Name:: Operating System 2
 * Project:: Basic File System
 *
 * File:: mfs.h
 *
-* Description:: 
-*	This is the file system interface.
+* Description:: This is the file system interface.
 *	This is the interface needed by the driver to interact with
 *	your filesystem.
 *
+* 
+*
 **************************************************************/
-
 
 #ifndef _MFS_H
 #define _MFS_H
+
+
 #include <sys/types.h>
 #include <unistd.h>
 #include <time.h>
@@ -55,7 +57,7 @@ typedef struct
 	/*****TO DO:  Fill in this structure with what your open/read directory needs  *****/
 	unsigned short  d_reclen;		/* length of this record */
 	unsigned short	dirEntryPosition;	/* which directory entry position, like file pos */
-	//DE *	directory;			/* Pointer to the loaded directory you want to iterate */
+	uint32_t dirBlock;			/* Pointer to the loaded directory you want to iterate */
 	struct fs_diriteminfo * di;		/* Pointer to the structure you return from read */
 	} fdDir;
 
@@ -75,12 +77,13 @@ int fs_isFile(char * filename);	//return 1 if file, 0 otherwise
 int fs_isDir(char * pathname);		//return 1 if directory, 0 otherwise
 int fs_delete(char* filename);	//removes a file
 
+uint32_t ParsePath(char* pathname);
 
 // This is the strucutre that is filled in from a call to fs_stat
 struct fs_stat
 	{
 	off_t     st_size;    		/* total size, in bytes */
-	blksize_t st_blksize; 		/* blocksize for file system I/O */
+	__blksize_t st_blksize; 		/* blocksize for file system I/O */
 	blkcnt_t  st_blocks;  		/* number of 512B blocks allocated */
 	time_t    st_accesstime;   	/* time of last access */
 	time_t    st_modtime;   	/* time of last modification */
@@ -90,6 +93,4 @@ struct fs_stat
 	};
 
 int fs_stat(const char *path, struct fs_stat *buf);
-
 #endif
-
