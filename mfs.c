@@ -1,3 +1,18 @@
+/**************************************************************
+* Class::  CSC-415-01 Summer 2025
+* Name:: Anmol Tadikonda, Yuhang Wei, Bryan Escobar, Edgar Jaquez
+* Student IDs:: 922643511, 923749629, 922876796, 923919292
+* GitHub-Name:: csc415-filesystem-JustinWei110
+* Group-Name:: Operating System 2
+* Project:: Basic File System
+*
+* File:: mfs.c
+*
+* Description:: This file includes all the fs functions to assist with shell functionality and implementation.
+*
+* 
+*
+**************************************************************/
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>

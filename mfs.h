@@ -1,20 +1,20 @@
 /**************************************************************
-* Class::  CSC-415-0# Spring 2024
-* Name::
-* Student IDs::
-* GitHub-Name::
-* Group-Name::
+* Class::  CSC-415-01 Summer 2025
+* Name:: Anmol Tadikonda, Yuhang Wei, Bryan Escobar, Edgar Jaquez
+* Student IDs:: 922643511, 923749629, 922876796, 923919292
+* GitHub-Name:: csc415-filesystem-JustinWei110
+* Group-Name:: Operating System 2
 * Project:: Basic File System
 *
 * File:: mfs.h
 *
-* Description:: 
-*	This is the file system interface.
+* Description:: This is the file system interface.
 *	This is the interface needed by the driver to interact with
 *	your filesystem.
 *
+* 
+*
 **************************************************************/
-
 
 #ifndef _MFS_H
 #define _MFS_H

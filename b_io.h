@@ -1,17 +1,18 @@
-/**
-Class::  CSC-415-0# Spring 2024
-Name::
-Student IDs::
-GitHub-Name::
-Group-Name::
-Project:: Basic File System
+/**************************************************************
+* Class::  CSC-415-01 Summer 2025
+* Name:: Anmol Tadikonda, Yuhang Wei, Bryan Escobar, Edgar Jaquez
+* Student IDs:: 922643511, 923749629, 922876796, 923919292
+* GitHub-Name:: csc415-filesystem-JustinWei110
+* Group-Name:: Operating System 2
+* Project:: Basic File System
 *
-File:: b_io.h
+* File:: b_io.h
 *
-Description:: Interface of basic I/O Operations
+* Description:: Interface of basic I/O Operations
 *
-**/
-
+* 
+*
+**************************************************************/
 #ifndef _B_IO_H
 #define _B_IO_H
 #include <fcntl.h>
